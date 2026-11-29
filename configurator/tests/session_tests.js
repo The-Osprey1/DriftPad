@@ -543,6 +543,11 @@
         let r = await session.display("ANIM", ["2"]);
         assertEq(r.display_confirmation, "confirmed");
         assertEq([session.deviceStatus.display.mode, session.deviceStatus.display.animation, session.deviceStatus.display.shuffle], ["screensaver", 2, false]);
+        for (const anim of [6, 7]) {   // Sakura and Orbit, the Cherry blossom and Space themes' savers
+            r = await session.display("ANIM", [String(anim)]);
+            assertEq([r.display_confirmation, session.deviceStatus.display.animation], ["confirmed", anim], `ANIM ${anim}`);
+        }
+        await session.display("ANIM", ["2"]);
         await session.display("WAKE");
         assertEq([session.deviceStatus.display.mode, session.deviceStatus.display.animation], ["screen", -1]);
         await session.display("SCREENSAVER");

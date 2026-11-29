@@ -1009,7 +1009,9 @@ void service(uint32_t nowMs) {
     if (Calibration::takeEvent()) {
         JsonWriter& w = s_events.begin("cal");
         writeCalProgress(w);
-        s_events.send(*s_tx);
+        // A full TX queue (the host not reading for a while) used to lose this event for good,
+        // even the final done, failed or cancelled one; try again on a later pass instead.
+        if (!s_events.send(*s_tx)) Calibration::rearmEvent();
         // A session that ended on its own (rest phase failed, inactivity timeout) gives the
         // keyboard back as it was
         if (!Calibration::isActive() && Calibration::progress().phase != Calibration::Phase::Done) {
@@ -1031,6 +1033,7 @@ void service(uint32_t nowMs) {
 void onHostDisconnected() {
     s_streaming = false;
     s_rawCapturing = false;
+    (void)Calibration::takeEvent();   // a retried cal event is not for the next host session
 }
 
 void queueBootEvent() {

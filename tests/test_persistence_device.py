@@ -623,6 +623,26 @@ class TestCalibrationLifecycle(unittest.TestCase):
         r = self.one("CAL CANCEL")
         self.assertEqual((r["status"], r["output"]["reason"]), ("ok", "forced"))
 
+    def test_a_calibration_event_waits_for_room_instead_of_being_lost(self):
+        # The host stops reading and its replies fill the TX ring, so the rest phase's "travel"
+        # event finds no room. It used to be dropped for good; it must arrive once the host reads.
+        self.one("CAL START")
+        self.lib.serial_fake_set_tx_space(0)
+        try:
+            for _ in range(8):
+                self.d.send_raw(b"GET_CONFIG\n")
+                self.d.run(200)
+            self.d.run(700 * LOOPS_PER_SCAN)             # the rest phase ends while the ring is full
+        finally:
+            self.lib.serial_fake_set_tx_space(4096)
+        lines = []
+        for _ in range(20):
+            self.d.run(400)
+            lines += self.d.drain()
+        phases = [e["phase"] for e in self.events(lines)]
+        self.assertIn("travel", phases, "the rest phase's event was lost while the host was not reading")
+        self.one("CAL CANCEL")
+
     def test_noisy_rest_fails_the_rest_phase_and_restores_output(self):
         self.one("SET_HID 1 FORCE")
         self.one("CAL START")

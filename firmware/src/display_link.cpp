@@ -136,7 +136,9 @@ void testSetSequence(uint32_t v) { s_seq = v; }
 void noteStaleFrame() { s_stale = s_stale + 1; }
 
 void publishDisplayState(const DisplayState& state) {
-    const uint32_t animation = state.animation >= 0 && state.animation < 6
+    // Four bits hold animation + 1 (0 = none), so 0..14 fit. The cap used to be 6, which reported
+    // Sakura (6) and Orbit (7) as -1 and left the configurator waiting for a readback that never came.
+    const uint32_t animation = state.animation >= 0 && state.animation < 15
         ? static_cast<uint32_t>(state.animation + 1) : 0;
     const uint32_t word = static_cast<uint32_t>(state.mode) |
         (state.available ? 1u << 2 : 0) | (state.dimmed ? 1u << 3 : 0) |

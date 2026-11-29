@@ -69,10 +69,10 @@ void encoderUpdate() {
     uint8_t index = (s_lastState << 2) | currState;
     int8_t step = QUADRATURE_TABLE[index];
 
-    if (step != 0) {
-        s_position += REVERSE_DIRECTION ? -step : step;
-        s_lastState = currState;
-    }
+    if (step != 0) s_position += REVERSE_DIRECTION ? -step : step;
+    // Always follow the pins. After an invalid jump (both pins changed between two samples, which
+    // counts as 0) the old state used to stay, and the next real step was decoded backwards.
+    s_lastState = currState;
 
     // Debounce button
     uint8_t sw = digitalRead(ENCODER_SW_PIN);

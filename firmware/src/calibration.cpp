@@ -365,6 +365,8 @@ bool takeEvent() {
     return e;
 }
 
+void rearmEvent() { s_event = true; }
+
 bool finish(CalibrationData& out, uint16_t& missingMask) {
     missingMask = (uint16_t)(~s_travelDone & ALL_KEYS);
     if (s_phase != Phase::Travel || missingMask != 0) return false;

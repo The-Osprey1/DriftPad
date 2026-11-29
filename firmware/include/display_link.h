@@ -68,7 +68,7 @@ struct Snapshot {
 enum class Request : uint8_t {
     Wake = 0,       // leave sleep / screensaver, restart the idle timers, redraw
     Sleep,          // display off
-    Screensaver,    // start the screensaver now; argument: animation 0..5, or -1 to cycle
+    Screensaver,    // start the screensaver now; argument: animation 0..OLED_ANIM_COUNT - 1, or -1 to cycle
     TestPattern,    // draw the test pattern
     ScanBus,        // probe every I2C address; the result is read with scanResult()
     Count
