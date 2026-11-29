@@ -663,7 +663,7 @@ export const OledCanvasComponent: React.FC<OledCanvasProps> = ({
 
   const handleSelectAnim = (anim: ScreensaverAnimation) => {
     setSelectedAnim(anim);
-    onSendSerialCommand?.(`SCREENSAVER_ANIM ${anim}`);
+    onSendSerialCommand?.(`ANIM ${anim}`); // the engine's command; SCREENSAVER_ANIM was unknown to it
   };
 
   const handleToggleSleep = () => {

@@ -45,6 +45,58 @@ import {
   VolumeX,
 } from 'lucide-react';
 
+// Browser storage can be blocked (private windows, strict settings); reading it must not stop the app
+const readStorage = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const writeStorage = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // storage unavailable
+  }
+};
+
+/**
+ * The stored profiles the Studio can open, without duplicate ids. This is looser than a backup import
+ * on purpose: a profile saved by an older Studio (an empty label, say) still loads; only one missing
+ * the parts every screen reads (tuning, three layers of 16 keys, the encoder) is left out.
+ */
+const keepLoadableProfiles = (value: unknown): ProductivityProfile[] => {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  return value.filter((candidate): candidate is ProductivityProfile => {
+    const p = candidate as Partial<ProductivityProfile> | null;
+    const loadable =
+      typeof p === 'object' &&
+      p !== null &&
+      typeof p.id === 'string' &&
+      typeof p.name === 'string' &&
+      !seen.has(p.id) &&
+      typeof p.tuning === 'object' &&
+      p.tuning !== null &&
+      Number.isFinite(p.tuning.actuation) &&
+      Number.isFinite(p.tuning.rt_sens) &&
+      typeof p.encoder === 'object' &&
+      p.encoder !== null &&
+      Array.isArray(p.layers) &&
+      p.layers.length === 3 &&
+      p.layers.every(
+        (layer) =>
+          Array.isArray(layer) &&
+          layer.length === 16 &&
+          layer.every((key) => typeof key === 'object' && key !== null && typeof key.code === 'number')
+      );
+    if (loadable) seen.add(p.id as string);
+    return loadable;
+  });
+};
+
 export const App: React.FC = () => {
   // Services. The Studio only drives the Digital Twin; Connect USB opens the device configurator.
   const dspEngineRef = useRef<DriftPadDspEngine | null>(null);
@@ -69,13 +121,21 @@ export const App: React.FC = () => {
   const [deckTab, setDeckTab] = useState<'tuning' | 'encoder' | 'console' | 'tools'>('tuning');
 
   // Productivity Profiles
+  const droppedProfilesRef = useRef(0);
   const [profiles, setProfiles] = useState<ProductivityProfile[]>(() => {
-    const saved = localStorage.getItem('driftpad_profiles');
+    const saved = readStorage('driftpad_profiles');
     if (saved) {
       try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const stored = (parsed as ProductivityProfile[]).map(fitToFirmwareLimits);
+        const parsed: unknown = JSON.parse(saved);
+        // One damaged stored profile used to crash the app on every load. Damaged ones are left out
+        // and the original text is kept.
+        const valid = keepLoadableProfiles(parsed);
+        if (Array.isArray(parsed) && valid.length < parsed.length) {
+          droppedProfilesRef.current = parsed.length - valid.length;
+          writeStorage('driftpad_profiles_damaged', saved);
+        }
+        if (valid.length > 0) {
+          const stored = valid.map(fitToFirmwareLimits);
           const hasNumpad = stored.some((p) => p.id === 'number-pad');
           if (hasNumpad) return stored;
           return [PRODUCTIVITY_PROFILES[0], ...stored];
@@ -88,7 +148,7 @@ export const App: React.FC = () => {
   });
 
   const [activeProfileId, setActiveProfileId] = useState<string>(() => {
-    const saved = localStorage.getItem('driftpad_active_profile_id');
+    const saved = readStorage('driftpad_active_profile_id');
     if (saved && saved !== 'developer-git') return saved;
     return 'number-pad';
   });
@@ -108,10 +168,13 @@ export const App: React.FC = () => {
 
   // Heatmap Usage Statistics per Profile
   const [heatmapCounts, setHeatmapCounts] = useState<Record<string, Record<number, number>>>(() => {
-    const saved = localStorage.getItem('driftpad_heatmap_counts');
+    const saved = readStorage('driftpad_heatmap_counts');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed: unknown = JSON.parse(saved);
+        if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+          return parsed as Record<string, Record<number, number>>;
+        }
       } catch {
         // use defaults
       }
@@ -156,9 +219,12 @@ export const App: React.FC = () => {
   // Notification Banner
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    // An older toast's timer must not hide a newer toast early
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMessage(null), 3000);
   };
 
   const recordKeyPress = useCallback(
@@ -260,7 +326,7 @@ export const App: React.FC = () => {
             if (data.key === selectedSimKey) {
               setCurrentSimTravel(numTravel);
             }
-            if (data.pressed) {
+            if (data.pressed && data.edge) {
               recordKeyPress(data.key);
             }
           }
@@ -289,21 +355,28 @@ export const App: React.FC = () => {
       if (!trimmed) return;
 
       addLog('TX', trimmed);
-      if (dspEngineRef.current) {
-        const resp = dspEngineRef.current.processCommand(trimmed);
-        if (resp) {
-          handleIncomingLine(resp);
-        }
-      }
+      // The engine reports every reply through its output callback, which already logs it and
+      // hands it to handleIncomingLine; handling the return value too counted each press twice.
+      dspEngineRef.current?.processCommand(trimmed);
     },
-    [addLog, handleIncomingLine]
+    [addLog]
   );
+
+  // The engine wakes the display itself on key input and most commands; mirror its state so the
+  // preview never stays on "DISPLAY SLEEPING" while the engine is awake.
+  const syncDisplayState = useCallback(() => {
+    const engine = dspEngineRef.current;
+    if (!engine) return;
+    setIsSleeping(engine.isDisplaySleeping());
+    setScreensaverActive(engine.isScreensaverActive());
+  }, []);
 
   // Initialize engine and profile
   useEffect(() => {
     const engine = new DriftPadDspEngine((line) => {
       addLog('RX', line);
       handleIncomingLineRef.current(line);
+      syncDisplayState();
     });
     dspEngineRef.current = engine;
 
@@ -324,11 +397,17 @@ export const App: React.FC = () => {
     setKeysStatus(engine.getKeysStatus());
 
     addLog('INFO', `DriftPad Studio loaded: [${initialProfile.name}]`);
+    if (droppedProfilesRef.current) {
+      addLog(
+        'ERR',
+        `${droppedProfilesRef.current} stored profile(s) were damaged and left out; the original is kept in browser storage as driftpad_profiles_damaged.`
+      );
+    }
 
     return () => {
       engine.dispose();
     };
-  }, [addLog]);
+  }, [addLog, syncDisplayState]);
 
   const saveProfilesToStorage = (updatedProfiles: ProductivityProfile[]) => {
     setProfiles(updatedProfiles);
@@ -459,7 +538,7 @@ export const App: React.FC = () => {
 
     const next = [...profiles, duplicated];
     saveProfilesToStorage(next);
-    handleSelectProfile(duplicated.id);
+    handleSelectProfile(duplicated.id, next);
     showToast(`Duplicated: ${duplicated.name}`);
   };
 
@@ -489,7 +568,7 @@ export const App: React.FC = () => {
 
     const next = [...profiles, newProfile];
     saveProfilesToStorage(next);
-    handleSelectProfile(newProfile.id);
+    handleSelectProfile(newProfile.id, next);
     showToast('Created new Custom Profile');
   };
 
@@ -635,14 +714,18 @@ export const App: React.FC = () => {
     setCurrentSimTravel(clamped);
 
     if (dspEngineRef.current) {
-      const res = dspEngineRef.current.injectTravel(keyIdx, clamped);
+      // A press is counted once, from the engine's press edge (handleIncomingLine)
+      dspEngineRef.current.injectTravel(keyIdx, clamped);
       setKeysStatus(dspEngineRef.current.getKeysStatus());
-
-      if (res.pressed) {
-        recordKeyPress(keyIdx);
-      }
+      syncDisplayState();
     }
   };
+
+  const handleSimTravelChangeRef = useRef(handleSimTravelChange);
+  handleSimTravelChangeRef.current = handleSimTravelChange;
+  const heldSimKeysRef = useRef<Set<number>>(new Set());
+  const modalOpenRef = useRef(false);
+  modalOpenRef.current = remapModalOpen || hardwareInfoOpen || oledThemeModalOpen || flashModalOpen;
 
   const handleToggleHid = () => {
     const next = !hidEnabled;
@@ -669,7 +752,7 @@ export const App: React.FC = () => {
       sendSerialCommand('RESET');
       setProfiles(PRODUCTIVITY_PROFILES);
       saveProfilesToStorage(PRODUCTIVITY_PROFILES);
-      handleSelectProfile(PRODUCTIVITY_PROFILES[0].id);
+      handleSelectProfile(PRODUCTIVITY_PROFILES[0].id, PRODUCTIVITY_PROFILES);
       showToast('Factory reset complete');
     }
   };
@@ -727,31 +810,50 @@ export const App: React.FC = () => {
       NumpadEnter: 15,
     };
 
+    // Keys belong to the page, not the simulator, while a dialog is open or a control has focus:
+    // Tab, Space and Escape on a Remap dialog button used to select another sim key and reset the form.
+    const ownedByPage = (e: KeyboardEvent) => {
+      if (modalOpenRef.current) return true;
+      const t = e.target;
+      if (!(t instanceof Element)) return false;
+      return !!t.closest(
+        'input, textarea, select, button, a[href], [contenteditable=""], [contenteditable="true"], [role="dialog"]'
+      );
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.repeat || ownedByPage(e)) return; // auto-repeat is one held press, not many
       const idx = keyMapToIdx[e.code];
       if (idx !== undefined) {
+        heldSimKeysRef.current.add(idx);
         setSelectedSimKey(idx);
-        recordKeyPress(idx);
-        handleSimTravelChange(idx, 2.5);
+        handleSimTravelChangeRef.current(idx, 2.5);
       }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const idx = keyMapToIdx[e.code];
-      if (idx !== undefined) {
-        handleSimTravelChange(idx, 0.0);
+      // A key pressed here is always released, even if focus moved to a control meanwhile
+      if (idx !== undefined && heldSimKeysRef.current.delete(idx)) {
+        handleSimTravelChangeRef.current(idx, 0.0);
       }
+    };
+
+    // Alt-Tab or a click elsewhere never delivers keyup; release what is held instead of leaving it down
+    const handleBlur = () => {
+      for (const idx of heldSimKeysRef.current) handleSimTravelChangeRef.current(idx, 0.0);
+      heldSimKeysRef.current.clear();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleBlur);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
     };
-  }, [recordKeyPress]);
+  }, []);
 
   const activeKeyObj = keysStatus[selectedSimKey] || {
     idx: selectedSimKey,
