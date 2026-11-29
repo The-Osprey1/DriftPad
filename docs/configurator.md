@@ -28,6 +28,8 @@ new reading. For the first physical checks, see [bring-up.md](bring-up.md).
 - After a timeout or a garbled reply the page reads the pad back and reclassifies what actually
   arrived, so a lost reply is neither retried blindly nor reported as failure.
 - Unplugging is announced ("Connection lost"); reconnecting re-reads the pad and keeps pending edits.
+  Plugging the same pad back in after a lost connection reconnects by itself, without the port
+  chooser. After a chosen Disconnect the page stays disconnected.
 - Firmware it does not understand (protocol other than 2) is refused before anything is written.
 - A backup holds keymaps and sensitivity settings; restore validates the file and reports written,
   failed and mismatched keys. Calibration belongs to one pad's sensors and is never restored.
