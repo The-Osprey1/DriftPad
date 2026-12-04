@@ -97,6 +97,10 @@ work with this firmware and says so.
   wire, a connector seated late) stayed faulted until guided calibration: boot zeroed it at the
   rail reading, so it could never read "at rest" again, and `CALIBRATE` refused it. It now
   recovers once its reading holds still, and `CALIBRATE` accepts it.
+- A fresh firmware build installs the pinned Adafruit GFX 1.12.6 again. Since GFX 2.0.0 came out,
+  the display drivers' unversioned dependency pulled it in beside the pin, which failed the
+  toolchain check and skipped the 78 compiled screen tests. `lib_deps` now lists GFX and BusIO
+  before the drivers.
 - Later wake, sleep or screensaver requests now supersede older active and queued OLED test
   patterns in posting order. Late OLED initialization preserves a sleep request made while the
   panel was unavailable, so reconnecting the panel does not unexpectedly turn it on.
