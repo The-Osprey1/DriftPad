@@ -240,6 +240,8 @@ export interface SerialCommandReply {
   layers?: LayerKey[][];
   last_key?: number;
   keys?: KeyStatus[];
+  /** sim_event only: set when this event is a press or release, not a repeat of the state */
+  edge?: boolean;
   key?: number;
   travel?: number | string;
   pressed?: boolean;

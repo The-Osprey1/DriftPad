@@ -447,7 +447,18 @@
     // The browser reports a serial port the user already chose when it comes back: after an update,
     // that is the pad restarting with its new firmware, so the page reconnects without asking
     async function padCameBack(port) {
-        if (update.phase !== "waiting" || session.transport || session.isConnected) return;
+        if (session.transport || session.isConnected) return;
+        // The cable was pulled or the pad reset by itself: the user never chose to disconnect, so
+        // plugging it back in reconnects without asking (a chosen Disconnect stays disconnected)
+        if (update.phase !== "waiting") {
+            if (session.conn.state !== "lost") return;
+            await new Promise(resolve => setTimeout(resolve, 400));   // let the pad finish starting up
+            if (session.transport || session.isConnected || session.conn.state !== "lost") return;
+            await session.connect(port);
+            if (session.isConnected) announce("The pad is back and reconnected.");
+            requestRender();
+            return;
+        }
         update.phase = "reconnecting";
         requestRender();
         await new Promise(resolve => setTimeout(resolve, 400));   // let the pad finish starting up
@@ -581,6 +592,9 @@
                 setLine("restoreState", `Restored partly: ${r.applied.length} applied, ${problems} did not (${first.slice(0, 3).join("; ")}). Nothing is saved yet.`, "error");
                 announceError("The restore was only partly applied.");
             } else {
+                // The keymap editor follows what was just restored; otherwise the old draft shows
+                // every restored key as pending and "Write" would put the old keymap back.
+                if (session.confirmed) draft.replaceLayers(session.confirmed.layers, { touched: false });
                 setLine("restoreState", "Restored and read back. Save to keep it.", "ok");
                 announce("Backup restored and verified. Save to keep it.");
             }
@@ -1119,6 +1133,13 @@
         // A dropped connection is not caused by the user, so it is announced (a chosen Disconnect is not).
         let lastConnState = session.conn.state;
         session.on("conn", conn => {
+            // A simulation belongs to one connection: never resume it on the next pad by itself.
+            if (conn.state !== "connected" && (ui.simActive || simKeepAlive)) {
+                clearTimeout(simTimer);
+                clearInterval(simKeepAlive);
+                simKeepAlive = null;
+                ui.simActive = false;
+            }
             if (conn.state === "lost" && lastConnState !== "lost") announceError(`Connection to the DriftPad lost. ${conn.detail || ""}`.trim());
             if (conn.state === "connected" && lastConnState !== "connected") $("liveError").textContent = "";   // no stale alert
             lastConnState = conn.state;

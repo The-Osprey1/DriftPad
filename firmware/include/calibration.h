@@ -114,6 +114,9 @@ void onScan(const uint16_t raw[NUM_KEYS], uint32_t nowMs);
 Progress progress();
 // True once an event line should be emitted for a phase or key change since the last call.
 bool takeEvent();
+// Puts back an event that takeEvent() returned but could not be sent (the TX queue was full), so
+// the next service pass sends it with the progress of that moment.
+void rearmEvent();
 // Completes calibration into `out` (state Valid). Returns false and leaves `out` untouched with
 // missingMask set if any key has not finished the travel phase.
 bool finish(CalibrationData& out, uint16_t& missingMask);

@@ -93,6 +93,27 @@ work with this firmware and says so.
 
 ### Fixed
 
+- A fresh firmware build installs the pinned Adafruit GFX 1.12.6 again. Since GFX 2.0.0 came out,
+  the display drivers' unversioned dependency pulled it in beside the pin, which failed the
+  toolchain check and skipped the 78 compiled screen tests. `lib_deps` now lists GFX and BusIO
+  before the drivers.
+- `INFO` and `STATUS` now report the Sakura (6) and Orbit (7) screensavers as themselves in
+  `display.animation`; they came back as -1, so Play on those animations in the configurator never
+  got past "pending".
+- A fast knob turn that skips a sample between two loop passes no longer counts the next real step
+  backwards.
+- A calibration progress event that finds the USB output queue full (the host not reading) is sent
+  once there is room, instead of being lost; this includes the final done, failed or cancelled one.
+- Configurator: restoring a backup updates the keymap editor, so Write no longer puts the old keymap
+  back; a key simulation stops with its connection and does not restart by itself on the next one.
+- Studio: New and Duplicate open the profile they make, and Factory reset loads the factory profile;
+  each key press counts once in the heatmap (it counted two or three times, and on every auto-repeat);
+  typing in the Remap dialog no longer picks another key and resets the form; a key held when the
+  window loses focus is released; the keycode field stays within 0 to 255; choosing a screensaver
+  sends the Digital Twin's `ANIM` command; the preview follows the Digital Twin when a key press wakes
+  it; a key pressed before Rapid Trigger is switched on no longer re-presses at once; and a damaged
+  profile in browser storage no longer stops the Studio from starting.
+
 - Later wake, sleep or screensaver requests now supersede older active and queued OLED test
   patterns in posting order. Late OLED initialization preserves a sleep request made while the
   panel was unavailable, so reconnecting the panel does not unexpectedly turn it on.
@@ -147,6 +168,9 @@ work with this firmware and says so.
   into a solid band.
 
 ### Added
+
+- Configurator: a pad that was lost (unplugged, or reset by itself) reconnects by itself when it is
+  plugged back in. A chosen Disconnect stays disconnected.
 
 - `display_status` capability: optional `INFO.display` and `STATUS.display` report the display
   core's applied mode, current animation, shuffle, dimming, and initialization availability.

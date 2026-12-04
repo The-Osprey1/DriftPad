@@ -150,10 +150,14 @@
 
     // Optional on newer protocol-2 firmware. An absent or malformed field is unknown, never
     // inferred from an accepted command: core 1 can still be waiting to apply that request.
+    // The built-in animations are 0 to 7 (Sakura 6, Orbit 7). The old cap of 5 treated 6 and 7 as
+    // malformed and left Play on those animations stuck at "pending"; anything past 7 is still
+    // malformed, because the firmware has no such animation.
+    const DISPLAY_ANIM_MAX = 7;
     function parseDisplay(value) {
         if (!value || typeof value.available !== "boolean" ||
             !["screen", "screensaver", "sleep"].includes(value.mode) ||
-            !isInt(value.animation) || value.animation < -1 || value.animation > 5 ||
+            !isInt(value.animation) || value.animation < -1 || value.animation > DISPLAY_ANIM_MAX ||
             typeof value.shuffle !== "boolean" || typeof value.dimmed !== "boolean") return null;
         return { available: value.available, mode: value.mode, animation: value.animation,
             shuffle: value.shuffle, dimmed: value.dimmed };

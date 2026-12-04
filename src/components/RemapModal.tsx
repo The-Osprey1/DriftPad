@@ -176,8 +176,10 @@ export const RemapModal: React.FC<RemapModalProps> = ({
               <label className="text-xs font-bold text-[#57676e]">HID Keycode (decimal)</label>
               <input
                 type="number"
+                min={0}
+                max={255}
                 value={code}
-                onChange={(e) => setCode(parseInt(e.target.value, 10) || 0)}
+                onChange={(e) => setCode(Math.min(255, Math.max(0, parseInt(e.target.value, 10) || 0)))}
                 className="bg-[#ffffff] border border-[#e5dfd5] rounded-xl px-3 py-2 text-sm font-mono text-[#1c282e] focus:outline-none focus:border-[#9e5b3d] shadow-xs"
               />
             </div>

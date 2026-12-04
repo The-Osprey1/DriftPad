@@ -199,6 +199,9 @@ export class DriftPadDspEngine {
 
         if (clamped <= k.peakDepthMm - rtSens || clamped <= 0.05) {
           k.isPressed = false;
+          // A key pressed before Rapid Trigger was switched on was never marked; without this the
+          // next sample re-pressed it at once, with no rt_sens travel back down.
+          k.everActuated = true;
           k.valleyDepthMm = clamped;
           k.releaseCount++;
         }
@@ -212,6 +215,7 @@ export class DriftPadDspEngine {
           key: keyIdx,
           travel: clamped.toFixed(2),
           pressed: k.isPressed,
+          edge: true, // a press or release happened; the SIM command's reply repeats the state without it
         })
       );
     }
@@ -308,8 +312,13 @@ export class DriftPadDspEngine {
     }
 
     if (upper.startsWith('SET_RT_ENABLE ')) {
-      const val = parseInt(line.substring(14), 10);
-      const en = val !== 0;
+      const arg = line.substring(14).trim();
+      if (arg !== '0' && arg !== '1') {
+        const err = JSON.stringify({ status: 'error', msg: 'Rapid Trigger must be 0 or 1' });
+        this.onSerialOutput?.(err);
+        return err;
+      }
+      const en = arg === '1';
       this.config.rt_enabled = en;
       this.saveConfigToStorage();
       const resp = JSON.stringify({

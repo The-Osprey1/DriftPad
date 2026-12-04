@@ -119,7 +119,7 @@ The optional `display_status` capability adds the same `display` object to `INFO
 |---|---|
 | `available` | The OLED was initialized successfully after its `0x3C` address acknowledged. Failed initialization is retried by the display core. This is not continuous unplug detection or proof of physically visible pixels. |
 | `mode` | The display core's applied mode: `screen`, `screensaver`, or `sleep`. |
-| `animation` | The animation currently shown (0–5); `-1` outside screensaver mode. During a wipe, this changes to the incoming animation halfway through. |
+| `animation` | The animation currently shown (0–7); `-1` outside screensaver mode. During a wipe, this changes to the incoming animation halfway through. |
 | `shuffle` | True only while a shuffled screensaver session is active; false for fixed playback, normal screens, and sleep. |
 | `dimmed` | The display core has applied the screensaver's reduced panel levels. |
 

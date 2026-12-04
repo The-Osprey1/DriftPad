@@ -175,6 +175,12 @@ class TestProtocolDevice(unittest.TestCase):
         self.one("ANIM 4")
         fixed = self.one("STATUS")["display"]
         self.assertEqual((fixed["animation"], fixed["shuffle"]), (4, False))
+        for anim in (6, 7):     # Sakura and Orbit were once reported as -1
+            self.one(f"ANIM {anim}")
+            shown = self.one("INFO")["display"]
+            self.assertEqual((shown["mode"], shown["animation"], shown["shuffle"]),
+                             ("screensaver", anim, False), f"ANIM {anim} readback")
+        self.one("ANIM 4")
         self.one("SLEEP")
         sleep = self.one("INFO")["display"]
         self.assertEqual((sleep["mode"], sleep["animation"], sleep["shuffle"]),
@@ -628,6 +634,21 @@ class TestKnobActions(unittest.TestCase):
         self.turn(clockwise=False)
         self.assertEqual(self.media(), [self.VOLUME_UP, 0, self.VOLUME_DOWN, 0], "each click is one tap")
         self.assertEqual(self.lib.usbfake_media_held(), 0, "no media key left held")
+
+    def test_a_fast_turn_that_skips_a_sample_still_counts_the_right_way(self):
+        # Each half-detent below jumps over its first quadrature state (11 -> 00), as a fast spin
+        # can between two loop passes. The decoder used to keep the stale state after that jump and
+        # read the next real step backwards, so these two turns added up to nothing.
+        self.output_on()
+        up = [(0, 0), (1, 0), (1, 1)]
+        down = [(0, 0), (0, 1), (1, 1)]
+        for _ in range(2):
+            for a, b in (up if not self.reversed else down):
+                self.lib.pin_fake_set(self.A, a)
+                self.lib.pin_fake_set(self.B, b)
+                self.d.run(20)
+        self.ms(20)
+        self.assertEqual(self.media(), [self.VOLUME_UP, 0], "two skipped half-turns make one click up")
 
     def test_a_short_press_mutes(self):
         self.output_on()

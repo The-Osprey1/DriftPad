@@ -341,6 +341,38 @@
         assertEq(text("liveError"), "", "stale alert cleared");
     });
 
+    test("app: a simulation ends with its connection and does not resume on the next one", async () => {
+        await connected();
+        setSlider("simTravel", 2);
+        assert(await waitUntil(() => app().ui.simActive), "simulation running");
+        sim().port.unplug();
+        assert(await waitUntil(() => text("statusText") === "Connection lost"), text("statusText"));
+        assertEq(app().ui.simActive, false, "simulation state cleared on loss");
+        await connected();
+        const before = countVerb("SIM");
+        await sleep(1700);                                   // longer than the 1.5 s keep-alive
+        assertEq(countVerb("SIM"), before, "no SIM sent without the user");
+        $("simTravel").value = "0";                          // reset without starting a new simulation
+    });
+
+    test("app: a pad that was lost reconnects by itself when it is plugged back in", async () => {
+        await connected();
+        const chooserBefore = sim().serial.requests;
+        sim().port.unplug();
+        assert(await waitUntil(() => text("statusText") === "Connection lost"), text("statusText"));
+        sim().serial.plugBackIn();
+        assert(await waitUntil(() => app().session.isConnected && app().session.confirmed), app().session.statusText);
+        assertEq(sim().serial.requests, chooserBefore, "without asking for the port again");
+    });
+
+    test("app: a chosen Disconnect is not undone when the port comes back", async () => {
+        await connected();
+        await disconnected();
+        sim().serial.plugBackIn();
+        await sleep(700);
+        assertEq(app().session.isConnected, false, "stays disconnected");
+    });
+
     test("app: disconnect releases the port", async () => {
         await connected();
         $("connectBtn").click();                               // "Disconnect"
