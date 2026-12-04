@@ -93,6 +93,10 @@ work with this firmware and says so.
 
 ### Fixed
 
+- A fresh firmware build installs the pinned Adafruit GFX 1.12.6 again. Since GFX 2.0.0 came out,
+  the display drivers' unversioned dependency pulled it in beside the pin, which failed the
+  toolchain check and skipped the 78 compiled screen tests. `lib_deps` now lists GFX and BusIO
+  before the drivers.
 - `INFO` and `STATUS` now report the Sakura (6) and Orbit (7) screensavers as themselves in
   `display.animation`; they came back as -1, so Play on those animations in the configurator never
   got past "pending".
