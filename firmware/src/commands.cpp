@@ -239,7 +239,8 @@ HandlerResult cmdInfo(const Args&, Reply& r, void*) {
     static const char* const FEATURES[] = { "keymap", "layers", "rapid_trigger", "telemetry", "timing",
                                             "raw", "sim", "display", "guided_calibration", "boot_output",
                                             "settings_ab", "display_status", "encoder_status",
-                                            "key_modifiers", "screensaver_idle", "themes", "knob_modes" };
+                                            "key_modifiers", "screensaver_idle", "themes", "knob_modes",
+                                            "media_keys" };
     for (const char* f : FEATURES) w.str(f);
     w.endArray();
     w.key("limits").beginObject();

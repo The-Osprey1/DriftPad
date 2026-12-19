@@ -1,4 +1,5 @@
 #include "settings_store.h"
+#include "keycodes.h"
 #include <cstring>
 
 namespace SettingsStore {
@@ -274,6 +275,7 @@ const SchemaDecoder kDecoders[] = {
     { SCHEMA_V2, migrateV2 },   // modifiers stay 0 (decodeV2 clears the record), factory display choices
     { SCHEMA_V3, migrateV3 },   // factory display choices
     { SCHEMA_V4, decodeV4 },
+    { SCHEMA_V5, decodeV4 },    // the same layout
 };
 
 } // namespace
@@ -292,6 +294,15 @@ uint32_t crc32Update(uint32_t crc, const uint8_t* data, uint32_t len) {
 }
 
 // ---- codec ----------------------------------------------------------------------------------
+
+uint16_t schemaFor(const DeviceSettings& s) {
+    for (uint8_t l = 0; l < NUM_LAYERS; ++l) {
+        for (uint8_t k = 0; k < NUM_KEYS; ++k) {
+            if (keycodeMediaUsage(s.keymaps[l][k].hidCode) != 0) return SCHEMA_V5;
+        }
+    }
+    return SCHEMA_V4;
+}
 
 uint16_t encode(const DeviceSettings& s, uint8_t* out, uint16_t cap) {
     if (cap < PAYLOAD_V4_SIZE) return 0;

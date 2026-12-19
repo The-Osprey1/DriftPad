@@ -6,7 +6,8 @@
 /**
  * @file media_keys.h
  * @brief What the rotary encoder sends: media keys, key combinations, the mouse wheel and a
- *        middle click, according to the active layer's knob mode (KnobMode in config.h).
+ *        middle click, according to the active layer's knob mode (KnobMode in config.h). Also the
+ *        taps of pad keys set to a media key (keycodeMediaUsage in keycodes.h).
  *
  * Taps are queued and sent one report per service() call, only when the endpoint is free and the
  * keyboard has nothing waiting to be confirmed, so a knob action never delays or displaces a

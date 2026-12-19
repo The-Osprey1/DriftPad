@@ -1,4 +1,5 @@
 #include "keycodes.h"
+#include "media_keys.h"
 
 // ASCII -> HID usage table of the arduino-pico HID_Keyboard library
 // (libraries/HID_Keyboard/src/KeyboardLayout_en_US.cpp, 128 entries). The device links the
@@ -26,6 +27,14 @@ constexpr uint8_t MOD_RIGHT_ALT  = 0x40;
 // ErrorUndefined). The library would put them in the report, but a host reads a report
 // containing them as "phantom state" and ignores every key in it, so they are not actions.
 constexpr uint8_t FIRST_KEY_USAGE = 0x04;
+
+// Media key codes, in order from MEDIA_BASE. Stored in settings and backups: only ever append.
+constexpr uint8_t  MEDIA_BASE = 16;
+constexpr uint16_t MEDIA_USAGES[] = {
+    MediaKeys::PLAY_PAUSE, MediaKeys::NEXT_TRACK, MediaKeys::PREV_TRACK,
+    MediaKeys::MUTE, MediaKeys::VOLUME_DOWN, MediaKeys::VOLUME_UP,
+};
+constexpr uint8_t  MEDIA_COUNT = sizeof(MEDIA_USAGES) / sizeof(MEDIA_USAGES[0]);
 
 } // namespace
 
@@ -68,6 +77,11 @@ HidAction keycodeResolve(uint8_t code) {
     return action;
 }
 
+uint16_t keycodeMediaUsage(uint8_t code) {
+    if (code < MEDIA_BASE || code >= MEDIA_BASE + MEDIA_COUNT) return 0;
+    return MEDIA_USAGES[code - MEDIA_BASE];
+}
+
 bool keycodeIsAssignable(uint8_t code) {
-    return code == 0 || keycodeResolve(code).valid;
+    return code == 0 || keycodeMediaUsage(code) != 0 || keycodeResolve(code).valid;
 }

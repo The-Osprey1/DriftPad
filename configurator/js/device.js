@@ -591,6 +591,9 @@
             if (mods && !withMods) {
                 throw new ProtocolError("bad_request", "This firmware cannot store key combinations; update it (Download firmware)");
             }
+            if (DP.keycodes.isMedia(code) && !this.hasFeature("media_keys")) {
+                throw new ProtocolError("bad_request", "This firmware cannot send media keys from a key; update it (Device → Firmware update)");
+            }
             const args = [layer, key, code];
             if (label !== null && label !== undefined) {
                 args.push(label);

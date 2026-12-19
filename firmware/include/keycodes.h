@@ -13,6 +13,9 @@
  *   1..127           -> KeyboardLayout_en_US[code]; 0 means unmapped. The SHIFT flag adds left
  *                       shift, ALT_GR adds right alt.
  *   0                -> "None": assignable, produces no action.
+ *
+ * Codes 16..21, unmapped in that layout, are DriftPad's media keys (feature media_keys). They are
+ * HID consumer usages, not keyboard ones, so keycodeResolve() returns no action for them.
  */
 
 struct HidAction {
@@ -23,7 +26,11 @@ struct HidAction {
 
 HidAction keycodeResolve(uint8_t code);
 
-// True for code 0 (None) and for every code that resolves to a HID action.
+// The HID consumer usage of a media key code: 16 play/pause, 17 next track, 18 previous track,
+// 19 mute, 20 volume down, 21 volume up. 0 for every other code.
+uint16_t keycodeMediaUsage(uint8_t code);
+
+// True for code 0 (None), for the media keys and for every code that resolves to a HID action.
 bool keycodeIsAssignable(uint8_t code);
 
 #endif // KEYCODES_H

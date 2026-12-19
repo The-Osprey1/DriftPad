@@ -46,7 +46,7 @@
     // INFO.features of the current firmware (firmware/src/commands.cpp, cmdInfo).
     const FEATURES = ["keymap", "layers", "rapid_trigger", "telemetry", "timing", "raw", "sim", "display",
                       "guided_calibration", "boot_output", "settings_ab", "display_status", "encoder_status",
-                      "key_modifiers", "screensaver_idle", "themes", "knob_modes"];
+                      "key_modifiers", "screensaver_idle", "themes", "knob_modes", "media_keys"];
     const SAVER_IDLE = { max: 60, def: 2 };   // firmware limits::SAVER_IDLE_MAX_MIN, SAVER_IDLE_DEFAULT_MIN
     const SAVER_ANIMS = 8;                    // firmware limits::SAVER_ANIM_COUNT
     const THEMES = 3;                         // firmware limits::THEME_COUNT
@@ -153,10 +153,12 @@
         return out;
     }
 
-    // keycodeIsAssignable(): 0 = None; ASCII through the en_US layout (unmapped: 1-7, 11-31, 127);
+    // keycodeIsAssignable(): 0 = None; media keys 16-21 (media_keys); ASCII through the en_US layout
+    // (unmapped: 1-7, 11-31, 127);
     // modifiers 128-135; usages from code 140 (136-139 are usages 0-3, not keys).
-    function fwCodeOk(code) {
+    function fwCodeOk(code, mediaKeys = true) {
         if (code === 0) return true;
+        if (code >= 16 && code <= 21) return mediaKeys;
         if (code < 128) return code === 8 || code === 9 || code === 10 || (code >= 32 && code <= 126);
         if (code <= 135) return true;
         return code >= 140 && code <= 255;
@@ -535,7 +537,7 @@
                     }
                     const injected = this.faults.setKeyError[`${l.value}:${k.value}`];
                     if (injected) return { error: injected, msg: "injected failure" };
-                    if (!fwCodeOk(c.value)) return { error: "invalid_code", msg: "code produces no keyboard output" };
+                    if (!fwCodeOk(c.value, this.has("media_keys"))) return { error: "invalid_code", msg: "code produces no keyboard output" };
                     let label = s.layers[l.value][k.value].label;
                     if (a.length > 3) {
                         label = fwLabel(a[3]);

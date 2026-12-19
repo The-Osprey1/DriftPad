@@ -197,7 +197,7 @@
     const FEATURES = Object.freeze([
         "keymap", "layers", "rapid_trigger", "telemetry", "timing", "raw", "sim", "display",
         "guided_calibration", "boot_output", "settings_ab", "display_status", "encoder_status",
-        "key_modifiers", "screensaver_idle", "themes", "knob_modes",
+        "key_modifiers", "screensaver_idle", "themes", "knob_modes", "media_keys",
     ]);
 
     // Simulated travel accepted by SIM <key> <mm> (firmware: 0.00 .. 4.00 mm).

@@ -200,7 +200,7 @@ bool persistLoad(DeviceSettings& out, LoadReport& report) {
             out = s_candidate[v];
             report.source   = v == 0 ? SettingsSource::SlotA : SettingsSource::SlotB;
             report.seq      = info[v].seq;
-            report.migrated = info[v].schema != SettingsStore::SCHEMA_CURRENT;
+            report.migrated = info[v].schema != SettingsStore::schemaFor(out);
             return true;
         }
     }
@@ -235,7 +235,7 @@ SaveResult persistSave(const DeviceSettings& s) {
 
     // Encode after the scan: scanSlots uses s_payload as its read buffer
     const uint16_t len = SettingsStore::encode(s, s_payload, sizeof(s_payload));
-    const SettingsStore::WriteResult w = SettingsStore::save(info, SettingsStore::SCHEMA_CURRENT, s_payload, len);
+    const SettingsStore::WriteResult w = SettingsStore::save(info, SettingsStore::schemaFor(s), s_payload, len);
     r.slot = w.slot;
     r.seq  = w.seq;
     if (w.status == SettingsStore::WriteStatus::Ok) {
