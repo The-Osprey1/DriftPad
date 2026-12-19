@@ -68,6 +68,12 @@ The filters are seeded from the recovered reading and output stays suppressed un
 engine sees the key at rest. A repaired sensor reconnecting with its key held cannot immediately
 send a press. Recovery removes the fault without saving or changing the calibration.
 
+A pad with no valid calibration zeroes each key at its reading at power-on. A key that reads on a
+rail then has no rest point to return to, so it recovers once 100 consecutive non-railed samples
+stay within 40 counts of the first of them, and is zeroed at that reading. As at boot, a key held
+down at that moment is zeroed pressed; guided calibration replaces it. `CALIBRATE` also accepts
+such a key once it reads inside the rest window.
+
 Injected simulated keys bypass physical fault processing; their raw readings remain available.
 These checks detect rail faults, not every disconnected sensor. An open input can float to a
 plausible voltage, and a weak/noisy sensor may remain inside the ADC rails. Raw noise, channel

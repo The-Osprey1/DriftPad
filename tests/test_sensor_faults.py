@@ -108,6 +108,54 @@ class TestSensorFaults(unittest.TestCase):
         self.scans(100)
         self.assertEqual(self.lib.vd_fault_mask(), 0)
 
+    def test_boot_fault_without_calibration_recovers_once_the_sensor_reads_normally(self):
+        # No calibration yet: boot zeroes each key at its current reading. A key whose sensor sat
+        # on a rail at power-on (a loose wire, a connector seated late) must not take the rail as
+        # its rest point, or it can never read "at rest" again and stays faulted until calibration.
+        for value in (0, 4095):
+            with self.subTest(rail=value):
+                self.lib.reset_flash()
+                self.lib.mux_fake_set_all(2048)
+                self.raw(1, value)
+                self.d = dh.Device(self.lib)
+                self.assertEqual(self.lib.vd_fault_mask(), 1 << 1)
+                self.raw(1, 2048)
+                self.scans(99)
+                self.assertEqual(self.lib.vd_fault_mask(), 1 << 1, "needs a stable run of normal readings")
+                self.scans(1)
+                self.assertEqual(self.lib.vd_fault_mask(), 0)
+                self.assertFalse(self.lib.is_pressed(1))
+                self.scans(50)
+                self.assertFalse(self.lib.is_pressed(1), "recovered key reads at rest")
+                self.assertEqual(self.one("INFO")["calibration"]["faults"], [])
+
+    def test_boot_fault_without_calibration_restarts_its_wait_on_a_moving_reading(self):
+        self.lib.reset_flash()
+        self.lib.mux_fake_set_all(2048)
+        self.raw(1, 0)
+        self.d = dh.Device(self.lib)
+        self.raw(1, 2048)
+        self.scans(60)
+        self.raw(1, 2900)
+        self.scans(1)
+        self.raw(1, 2048)
+        self.scans(99)
+        self.assertEqual(self.lib.vd_fault_mask(), 1 << 1, "a reading that moved restarts the wait")
+        self.scans(1)
+        self.assertEqual(self.lib.vd_fault_mask(), 0)
+
+    def test_calibrate_accepts_a_key_that_was_railed_at_boot_without_calibration(self):
+        self.lib.reset_flash()
+        self.lib.mux_fake_set_all(2048)
+        self.raw(1, 4095)
+        self.d = dh.Device(self.lib)
+        self.raw(1, 2048)
+        self.scans(10)
+        self.one("CALIBRATE")
+        self.scans(100)
+        self.assertEqual(self.lib.vd_fault_mask(), 0)
+        self.assertFalse(self.lib.is_pressed(1))
+
     def test_negative_polarity_recovers_and_healthy_output_remains_usable(self):
         self.one("CAL START")
         self.scans(700)

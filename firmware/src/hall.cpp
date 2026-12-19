@@ -19,6 +19,8 @@ uint32_t HallManager::s_simLastMs[NUM_KEYS];
 uint16_t HallManager::s_faultMask = 0;
 uint8_t HallManager::s_railSamples[NUM_KEYS] = {};
 uint8_t HallManager::s_faultRestSamples[NUM_KEYS] = {};
+uint16_t HallManager::s_restUnknownMask = 0;
+uint16_t HallManager::s_faultRef[NUM_KEYS] = {};
 
 // Arduino Keyboard codes for the power-up keymap (same values as KEY_* in <Keyboard.h>).
 // configApplyToHardware() replaces them with the stored keymap.
@@ -471,9 +473,11 @@ void HallManager::init() {
     s_routedMask = 0;
     s_simMask = 0;
     s_faultMask = 0;
+    s_restUnknownMask = 0;
     for (uint8_t i = 0; i < NUM_KEYS; ++i) {
         s_railSamples[i] = 0;
         s_faultRestSamples[i] = 0;
+        s_faultRef[i] = 0;
     }
 }
 
@@ -529,16 +533,32 @@ void HallManager::updateAll() {
         }
         s_railSamples[i] = 0;
         if (s_faultMask & bit) {
-            // Use the established rest point, not a baseline learned from a broken sensor.
-            int32_t deviation = (int32_t)raw - (int32_t)key.getRestBaseline();
-            const uint16_t proportional = (uint16_t)((uint32_t)key.getRangeCounts() * calib::TOLERANCE_RANGE_PCT / 100);
-            const uint16_t tolerance = proportional > calib::TOLERANCE_MIN_COUNTS ? proportional : calib::TOLERANCE_MIN_COUNTS;
+            const bool restUnknown = (s_restUnknownMask & bit) != 0;
+            int32_t deviation;
+            uint16_t tolerance;
+            if (restUnknown) {
+                // No rest point to return to (railed at boot, never calibrated): wait for the
+                // reading to hold still, measured from the first reading of the current run.
+                if (s_faultRestSamples[i] == 0) s_faultRef[i] = raw;
+                deviation = (int32_t)raw - (int32_t)s_faultRef[i];
+                tolerance = calib::TOLERANCE_MIN_COUNTS;
+            } else {
+                // Use the established rest point, not a baseline learned from a broken sensor.
+                deviation = (int32_t)raw - (int32_t)key.getRestBaseline();
+                const uint16_t proportional = (uint16_t)((uint32_t)key.getRangeCounts() * calib::TOLERANCE_RANGE_PCT / 100);
+                tolerance = proportional > calib::TOLERANCE_MIN_COUNTS ? proportional : calib::TOLERANCE_MIN_COUNTS;
+            }
             if (deviation >= -(int32_t)tolerance && deviation <= (int32_t)tolerance) {
                 if (s_faultRestSamples[i] < calib::FAULT_REST_SAMPLES) ++s_faultRestSamples[i];
             } else {
                 s_faultRestSamples[i] = 0;
             }
             if (s_faultRestSamples[i] < calib::FAULT_REST_SAMPLES) continue;
+            if (restUnknown) {
+                // Legacy zeroing, as boot does for an uncalibrated key, at the settled reading
+                key.calibrateRest(raw);
+                s_restUnknownMask = (uint16_t)(s_restUnknownMask & ~bit);
+            }
             key.seedFilters(raw);
             key.resetStateMachine();
             KeyboardOutput::suppressUntilRelease(i, true);
@@ -659,4 +679,12 @@ void HallManager::setFaultMask(uint16_t mask) {
 
 uint16_t HallManager::faultMask() {
     return s_faultMask;
+}
+
+void HallManager::setRestUnknownMask(uint16_t mask) {
+    s_restUnknownMask = mask;
+}
+
+uint16_t HallManager::restUnknownMask() {
+    return s_restUnknownMask;
 }

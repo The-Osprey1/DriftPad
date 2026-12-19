@@ -216,6 +216,13 @@ public:
     static void setFaultMask(uint16_t mask);
     static uint16_t faultMask();
 
+    // Keys with no known rest point: there is no valid calibration and the key read on a rail at
+    // boot, so zeroing at that reading would leave a rest point the key can never return to. A
+    // faulted key in this mask recovers once its reading holds still for FAULT_REST_SAMPLES scans,
+    // and is zeroed there. Calibration (guided or CALIBRATE) gives every key a rest and clears it.
+    static void setRestUnknownMask(uint16_t mask);
+    static uint16_t restUnknownMask();
+
 private:
     static HallKey s_keys[NUM_KEYS];
     static int8_t s_lastActiveKey;
@@ -226,6 +233,8 @@ private:
     static uint16_t s_faultMask;
     static uint8_t s_railSamples[NUM_KEYS];
     static uint8_t s_faultRestSamples[NUM_KEYS];
+    static uint16_t s_restUnknownMask;
+    static uint16_t s_faultRef[NUM_KEYS];   // first reading of the current still run (rest unknown)
 };
 
 #endif // HALL_H
