@@ -18,7 +18,7 @@
  *     0  u32 magic           'D' 'P' 'S' '2'  (RECORD_MAGIC)
  *     4  u8  header_version  HEADER_VERSION (1)
  *     5  u8  reserved        0
- *     6  u16 schema_version  payload schema (SCHEMA_CURRENT)
+ *     6  u16 schema_version  payload schema (schemaFor())
  *     8  u32 sequence        +1 per save; the higher valid sequence is the current record
  *    12  u16 payload_len
  *    14  u16 reserved        0
@@ -84,20 +84,29 @@ constexpr uint16_t PAYLOAD_LIMIT  = (uint16_t)(FlashIo::SECTOR_SIZE - HEADER_SIZ
 // volume, the knob's behaviour before it had modes: no new schema was needed.
 //    452 end
 //
-// Migration table (decode()): schemas 2 (no modifiers), 3 (no display block) and 4 -> current
+// Schema 5 is the schema 4 payload, byte for byte, with at least one media key in its keymaps
+// (codes 16..21). Firmware without media keys would call that record invalid and write over it;
+// under a newer schema it protects it (chooseTarget). schemaFor() picks 5 only when it is needed,
+// so settings without a media key still load on that firmware.
+//
+// Migration table (decode()): schemas 2 (no modifiers), 3 (no display block), 4 and 5 -> current
 // RAM model; older records get the factory display choices. The legacy v1 EEPROM image is not
 // an A/B record; config.cpp migrates it separately (legacy_settings_v1.h). A new schema adds an
 // encoder, bumps SCHEMA_CURRENT and keeps a decoder row for every older schema.
 constexpr uint16_t SCHEMA_V2       = 2;
 constexpr uint16_t SCHEMA_V3       = 3;
 constexpr uint16_t SCHEMA_V4       = 4;
-constexpr uint16_t SCHEMA_CURRENT  = SCHEMA_V4;
+constexpr uint16_t SCHEMA_V5       = 5;
+constexpr uint16_t SCHEMA_CURRENT  = SCHEMA_V5;
 constexpr uint16_t PAYLOAD_V2_SIZE = 396;
 constexpr uint16_t PAYLOAD_V3_SIZE = PAYLOAD_V2_SIZE + 3 * 16;
 constexpr uint16_t PAYLOAD_V4_SIZE = PAYLOAD_V3_SIZE + 8;
 constexpr uint16_t PAYLOAD_MAX     = 512;   // largest supported-schema payload this firmware buffers
 
-// Encodes `s` with SCHEMA_CURRENT. Returns the payload length, or 0 if `cap` is too small.
+// The schema `s` is saved with: SCHEMA_V5 when a key is a media key, else SCHEMA_V4
+uint16_t schemaFor(const DeviceSettings& s);
+
+// Encodes `s` for schemaFor(s); both schemas share one layout. Returns the payload length, or 0 if `cap` is too small.
 uint16_t encode(const DeviceSettings& s, uint8_t* out, uint16_t cap);
 
 // Decodes a payload of any supported schema into `out` (structure only: lengths, booleans,

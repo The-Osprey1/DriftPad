@@ -7,7 +7,7 @@ DriftPad speaks a line-based text protocol over its USB serial port (CDC, 115200
 fails when this document and the table disagree. Detect capabilities with `INFO`: `protocol` is 2 and
 `features[]` lists what this firmware has (`keymap layers rapid_trigger telemetry timing raw sim
 display guided_calibration boot_output settings_ab display_status encoder_status key_modifiers
-screensaver_idle themes knob_modes`). Firmware before 2.1.0 spoke protocol 1
+screensaver_idle themes knob_modes media_keys`). Firmware before 2.1.0 spoke protocol 1
 (replies without `cmd` or `id`); the configurator refuses it and says so.
 
 ## Limits
@@ -82,7 +82,7 @@ Only `INFO.limits` is authoritative at run time; the configurator reads its boun
 | `SET_RT_SENS <mm>` | `rt_sens` + applied/persisted/dirty |
 | `SET_RT_ENABLE <bool>` | `rt_enabled` + applied/persisted/dirty |
 | `SET_LAYER <0-2>` | `active_layer` + applied/persisted/dirty |
-| `SET_KEY <layer> <key> <code> [label] [mods]` | `layer, key, code, label` (normalised), `mods` + applied/persisted/dirty. `mods` (feature `key_modifiers`, 0 to 15) are modifiers held with the key: 1 Ctrl, 2 Shift, 4 Alt, 8 Win, so `SET_KEY 0 3 99 COPY 1` makes key 3 send Ctrl+C. Omitted means 0, a plain key; `mods` needs `label` before it. With code 0 the key sends only the modifiers |
+| `SET_KEY <layer> <key> <code> [label] [mods]` | `layer, key, code, label` (normalised), `mods` + applied/persisted/dirty. `mods` (feature `key_modifiers`, 0 to 15) are modifiers held with the key: 1 Ctrl, 2 Shift, 4 Alt, 8 Win, so `SET_KEY 0 3 99 COPY 1` makes key 3 send Ctrl+C. Omitted means 0, a plain key; `mods` needs `label` before it. With code 0 the key sends only the modifiers. Codes 16 to 21 (feature `media_keys`) are media keys: 16 play/pause, 17 next track, 18 previous track, 19 mute, 20 volume down, 21 volume up. Each press taps one once; holding the key does not repeat it. Firmware without the feature answers `invalid_code` |
 | `SET_SAVER_IDLE <minutes>` | `saver_idle` + applied/persisted/dirty. Feature `screensaver_idle`: the screensaver starts by itself after this many idle minutes, 0 to 60; 0 = never (see below) |
 | `SET_SAVER_ANIM <0-7\|SHUFFLE>` | `saver_anim` (`-1` for shuffle) + applied/persisted/dirty. The animation the idle screensaver plays, numbered as for `ANIM` |
 | `SET_THEME <0-2>` | `theme`, `saver_anim` + applied/persisted/dirty. Feature `themes`: the screen's look, 0 Drift, 1 Cherry blossom or 2 Space (title, key card, press effect, layer change, standby art). It also sets the idle screensaver to the theme's own (Drift: shuffle, `-1`; Cherry blossom: Sakura, `6`; Space: Orbit, `7`); a later `SET_SAVER_ANIM` picks another. Behaviour is the same in every theme |

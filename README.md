@@ -77,6 +77,7 @@ sensitivity, calibration, output, and display controls.
   tracks, scrolling, zoom, left/right arrows or undo/redo. Holding it opens the settings menu.
 - Key combinations: any key can hold Ctrl, Shift, Alt and Win with its key (Ctrl + C, Win + D),
   set with four checkboxes in the configurator.
+- Media keys: any key can play or pause, skip tracks, mute or change the volume.
 
 The Digital Twin is a software model. Simulator tests and successful firmware
 builds do not establish physical sensor accuracy, USB timing, or hardware acceptance.

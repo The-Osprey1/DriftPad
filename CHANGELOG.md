@@ -11,6 +11,13 @@ work with this firmware and says so.
 
 ### Changed
 
+- Any key can be a media key: play/pause, next track, previous track, mute, volume down or volume up
+  (codes 16 to 21, feature `media_keys`; the configurator lists them under **Media**). Each press
+  sends one tap, and holding the key does not repeat it. Settings that contain a media key are saved
+  as schema 5, the schema 4 layout under a new number, so firmware from before media keys leaves that
+  record alone instead of treating it as damaged. It cannot load it, though: going back to such
+  firmware needs the media keys removed and the settings saved first. Settings without a media key
+  are still saved as schema 4.
 - The knob does a different job on each layer. Besides **volume** (turn, press to mute) there is:
   - **media**: previous or next track, press to play or pause;
   - **scroll**: the mouse wheel, press for a middle click;

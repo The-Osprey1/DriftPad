@@ -574,6 +574,104 @@ class TestKeyCombinations(unittest.TestCase):
         self.assertEqual(self.host(), (0, []))
 
 
+class TestMediaKeys(unittest.TestCase):
+    """Codes 16 to 21 make a key a media key: one tap of a HID consumer usage for each press."""
+
+    CODES = {16: 0xCD, 17: 0xB5, 18: 0xB6, 19: 0xE2, 20: 0xEA, 21: 0xE9}   # play/pause, next, previous, mute, volume down, up
+    PLAY, PLAY_USAGE = 16, 0xCD
+
+    @classmethod
+    def setUpClass(cls):
+        cls.lib = dh.current_device()
+
+    def setUp(self):
+        self.lib.reset_flash()
+        for k in range(16):
+            self.lib.set_travel(k, 0.0)
+        self.d = dh.Device(self.lib)
+
+    def one(self, line):
+        replies = self.d.replies(line)
+        self.assertEqual(len(replies), 1, f"{line!r}: {replies}")
+        return replies[0]
+
+    def press(self, key: int, down: bool) -> None:
+        self.lib.set_travel(key, 3.0 if down else 0.0)
+        self.d.run(500)
+
+    def media(self) -> list:
+        return [self.lib.usbfake_media_log_entry(i) for i in range(self.lib.usbfake_media_log_len())]
+
+    def keyboard(self):
+        buf = (ctypes.c_uint8 * 7)()
+        self.lib.usbfake_host_state(buf)
+        return buf[0], [k for k in list(buf)[1:] if k]
+
+    def test_the_feature_is_advertised(self):
+        self.assertIn("media_keys", self.one("INFO")["features"])
+
+    def test_each_media_code_taps_its_usage_once_per_press(self):
+        self.one("SET_HID 1 FORCE")
+        for code, usage in self.CODES.items():
+            with self.subTest(code=code):
+                self.assertEqual(self.one(f"SET_KEY 0 11 {code} M")["status"], "ok")
+                before = len(self.media())
+                self.press(11, True)
+                self.press(11, False)
+                self.assertEqual(self.media()[before:], [usage, 0], "pressed and released on the host, once")
+                self.assertEqual(self.keyboard(), (0, []), "no keyboard key goes with it")
+
+    def test_holding_a_media_key_does_not_repeat_it(self):
+        self.one("SET_HID 1 FORCE")
+        self.one(f"SET_KEY 0 11 {self.PLAY} PLAY")
+        self.press(11, True)
+        self.d.run(20000)
+        self.assertEqual(self.media(), [self.PLAY_USAGE, 0])
+        self.assertEqual(self.lib.usbfake_media_held(), 0)
+
+    def test_a_held_media_key_counts_as_active_until_it_is_released(self):
+        self.one("SET_HID 1 FORCE")
+        self.one(f"SET_KEY 0 11 {self.PLAY} PLAY")
+        self.press(11, True)
+        self.assertEqual(self.one("INFO")["output"]["active_keys"], [11])
+        self.press(11, False)
+        self.assertEqual(self.one("INFO")["output"]["active_keys"], [])
+
+    def test_a_media_key_leaves_a_held_key_down(self):
+        self.one("SET_HID 1 FORCE")
+        self.one("SET_KEY 0 3 99 C")
+        self.one(f"SET_KEY 0 11 {self.PLAY} PLAY")
+        self.press(3, True)
+        self.press(11, True)
+        self.press(11, False)
+        self.assertEqual(self.media(), [self.PLAY_USAGE, 0])
+        self.assertEqual(self.keyboard(), (0, [0x06]), "c is still held")
+        self.press(3, False)
+
+    def test_modifiers_are_held_with_a_media_key(self):
+        self.one("SET_HID 1 FORCE")
+        self.one(f"SET_KEY 0 11 {self.PLAY} PLAY 1")
+        self.press(11, True)
+        self.assertEqual((self.media(), self.keyboard()), ([self.PLAY_USAGE, 0], (1, [])))
+        self.press(11, False)
+        self.assertEqual(self.keyboard(), (0, []))
+
+    def test_nothing_is_sent_while_output_is_off_or_the_key_was_already_down(self):
+        self.one(f"SET_KEY 0 11 {self.PLAY} PLAY")
+        self.press(11, True)
+        self.assertEqual(self.media(), [], "output is off")
+        self.one("SET_HID 1 FORCE")
+        self.d.run(500)
+        self.assertEqual(self.media(), [], "switching output on never presses a held key")
+        self.press(11, False)
+        self.assertEqual(self.media(), [])
+
+    def test_the_other_control_codes_are_still_refused(self):
+        for code in (15, 22):
+            with self.subTest(code=code):
+                self.assertEqual(self.one(f"SET_KEY 0 11 {code} X")["code"], "invalid_code")
+
+
 class TestKnobActions(unittest.TestCase):
     """Outside the settings menu the knob is volume (turn) and mute (press); holding it opens the
     menu, where it adjusts settings and sends no media keys."""

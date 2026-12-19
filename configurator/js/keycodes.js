@@ -129,6 +129,12 @@
         ["Numpad", 0xE8, "Numpad 8", "N8", "Numpad8"],
         ["Numpad", 0xE9, "Numpad 9", "N9", "Numpad9"],
         ["Numpad", 0xEA, "Numpad 0", "N0", "Numpad0"],
+        ["Media", 16, "Play/Pause", "PLAY", "MediaPlayPause"],
+        ["Media", 17, "Next track", "NEXT", "MediaTrackNext"],
+        ["Media", 18, "Previous track", "PREV", "MediaTrackPrevious"],
+        ["Media", 19, "Mute", "MUTE", "AudioVolumeMute"],
+        ["Media", 20, "Volume down", "VOL-", "AudioVolumeDown"],
+        ["Media", 21, "Volume up", "VOL+", "AudioVolumeUp"],
     ];
 
     // Default layout. Must equal setDefaultKeymaps() in firmware/src/config.cpp
@@ -173,13 +179,14 @@
     }
 
     // Mirrors keycodeIsAssignable() (firmware/src/keycodes.cpp): 0 = None; 1..127 through the
-    // en_US table; 128..135 modifiers; 136..139 would be HID usages 0..3 (nothing, or the
+    // en_US table, with 16..21 the pad's media keys (feature media_keys); 128..135 modifiers; 136..139 would be HID usages 0..3 (nothing, or the
     // keyboard's own error codes, which hosts treat as "phantom state"); 140..255 usages 4..119.
     // tests/test_configurator_contract.py checks every code against the real firmware.
     const FIRST_USAGE_CODE = 136 + 4;
+    const isMedia = code => code >= 16 && code <= 21;
     function isAssignable(code) {
         if (!Number.isInteger(code) || code < 0 || code > 255) return false;
-        if (code === 0) return true;
+        if (code === 0 || isMedia(code)) return true;
         if (code < 128) return asciiMapped(code);
         if (code <= 135) return true;
         return code >= FIRST_USAGE_CODE;
@@ -231,6 +238,7 @@
         byCode: code => BY_CODE.get(code) || null,
         byEventCode: ev => BY_EVENT.get(ev) || null,
         isAssignable,
+        isMedia,
         keyName,
         MODIFIERS,
         comboName,

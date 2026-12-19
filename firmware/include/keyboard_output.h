@@ -74,6 +74,8 @@ const char* reasonName(Reason r);
 // moment of the press; it is captured and used again on release.
 // extraModifiers (HID modifier bits) are held with the key's own action: a combination such as
 // Ctrl+C. With code 0 (None) they make a modifiers-only key.
+// A media key code (keycodeMediaUsage) queues one MediaKeys tap for the press. It takes no slot in
+// the keyboard report, and holding the key does not repeat it.
 void onPress(uint8_t physKey, uint8_t code, uint8_t extraModifiers = 0);
 void onRelease(uint8_t physKey);
 

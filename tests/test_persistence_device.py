@@ -153,6 +153,7 @@ RECORD_MAGIC = 0x32535044
 # is a prefix: schema 3 lacks the 8-byte display block at the end, schema 2 also the 48 per-key
 # modifier bytes before it.
 SCHEMA, PAYLOAD_LEN = 4, 452
+SCHEMA_MEDIA = 5   # the schema 4 layout with at least one media key in it (codes 16 to 21)
 SCHEMA_V3, PAYLOAD_V3_LEN = 3, 444
 SCHEMA_V2, PAYLOAD_V2_LEN = 2, 396
 OFF_SAVER_IDLE, OFF_SAVER_ANIM, OFF_THEME = 444, 445, 446
@@ -308,7 +309,7 @@ class TestPersistence(unittest.TestCase):
     def test_newer_schema_record_is_protected_until_the_second_save(self):
         self.one("SET_ACTUATION 2.00")
         self.one("SAVE")                                # slot a, seq 1
-        newer = ab_record(SCHEMA + 1, 7, b"\x01" * 400)   # written by some future firmware
+        newer = ab_record(SCHEMA_MEDIA + 1, 7, b"\x01" * 400)   # written by some future firmware
         self.write_sector(1, newer)
         info = self.reboot().replies("INFO")[0]
         self.assertEqual(info["settings"]["source"], "slot_a")
@@ -326,6 +327,26 @@ class TestPersistence(unittest.TestCase):
         self.one("SAVE")
         key = self.reboot().config()["layers"][1][4]
         self.assertEqual((key["code"], key["label"], key["mods"]), (99, "COPY", 1))
+
+    def test_a_media_key_survives_a_save_and_reboot(self):
+        self.one("SET_KEY 0 11 16 PLAY")
+        self.one("SAVE")
+        key = self.reboot().config()["layers"][0][11]
+        self.assertEqual((key["code"], key["label"]), (16, "PLAY"))
+        self.assertFalse(self.info()["settings"]["dirty"], "nothing was migrated")
+
+    def test_only_settings_with_a_media_key_use_the_schema_older_firmware_cannot_read(self):
+        """Firmware without media keys would reject code 16 as damage. In a newer schema it keeps
+        the record instead, and settings without a media key stay readable by it."""
+        def saved_schema():
+            slot = 0 if self.one("SAVE")["slot"] == "slot_a" else 1
+            return struct.unpack_from("<H", self.sector(slot), 6)[0]
+        self.one("SET_ACTUATION 2.00")
+        self.assertEqual(saved_schema(), SCHEMA)
+        self.one("SET_KEY 2 15 16 PLAY")
+        self.assertEqual(saved_schema(), SCHEMA_MEDIA)
+        self.one("SET_KEY 2 15 102 F")
+        self.assertEqual(saved_schema(), SCHEMA)
 
     # -- migration ----------------------------------------------------------------------------
 

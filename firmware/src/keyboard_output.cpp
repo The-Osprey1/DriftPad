@@ -1,6 +1,7 @@
 #include "keyboard_output.h"
 #include "keyboard_output_hal.h"
 #include "keycodes.h"
+#include "media_keys.h"
 #include "pins.h"
 
 // Ownership between physical keys and the USB keyboard report (see keyboard_output.h).
@@ -280,8 +281,9 @@ void onPress(uint8_t physKey, uint8_t code, uint8_t extraModifiers) {
     if (!s_enabled || ((s_softSuppressed | s_hardSuppressed) & bit)) return;
 
     HidAction a = keycodeResolve(code);
-    if (a.valid || code == 0) a.modifiers |= extraModifiers;   // an unmapped code stays invalid
-    if (!a.valid && a.modifiers == 0) {
+    const uint16_t media = keycodeMediaUsage(code);
+    if (a.valid || media != 0 || code == 0) a.modifiers |= extraModifiers;   // an unmapped code stays invalid
+    if (!a.valid && media == 0 && a.modifiers == 0) {
         if (code != 0) s_stats.invalidCode++;   // code 0 is "None": assigned to do nothing
         return;
     }
@@ -296,6 +298,7 @@ void onPress(uint8_t physKey, uint8_t code, uint8_t extraModifiers) {
     s_captured[physKey] = a;
     s_ownedMask |= bit;
     acquire(a);
+    if (media != 0) MediaKeys::tap(media);   // one tap a press; the key owns only its modifiers
 }
 
 bool knobPress(uint8_t modifiers, uint8_t usage) {

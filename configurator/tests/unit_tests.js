@@ -76,12 +76,18 @@
 
     // ------------------------------------------------------------------------------ keycodes
     test("keycodes: assignable codes mirror the firmware rule", () => {
-        const expected = code => code === 0 || code === 8 || code === 9 || code === 10 || (code >= 32 && code <= 126) ||
+        const expected = code => code === 0 || code === 8 || code === 9 || code === 10 || (code >= 16 && code <= 21) || (code >= 32 && code <= 126) ||
             (code >= 128 && code <= 135) || code >= 140;
         for (let c = 0; c <= 255; c++) assertEq(K.isAssignable(c), expected(c), `code ${c}`);
         for (const bad of [-1, 256, 1.5, "65", null]) assertEq(K.isAssignable(bad), false, String(bad));
         // The fake device implements the rule independently; both must agree.
         for (let c = 0; c <= 255; c++) assertEq(DP.fake.fwCodeOk(c), K.isAssignable(c), `fake vs keycodes, code ${c}`);
+    });
+
+    test("keycodes: the media keys are in the catalog and can be picked from a keyboard that has them", () => {
+        assertEq(K.CATALOG.filter(k => k.cat === "Media").map(k => `${k.code} ${k.name} ${k.label}`).join(", "),
+            "16 Play/Pause PLAY, 17 Next track NEXT, 18 Previous track PREV, 19 Mute MUTE, 20 Volume down VOL-, 21 Volume up VOL+");
+        assertEq(K.byEventCode("MediaPlayPause").code, 16);
     });
 
     test("keycodes: every catalog entry and default key is assignable with a valid label", () => {

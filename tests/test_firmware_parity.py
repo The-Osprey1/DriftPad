@@ -46,7 +46,7 @@ def _build_library() -> ctypes.CDLL:
         return _lib
     hb.require_compiler()
     sources = hb.firmware_sources("hall.cpp", "keyboard_output.cpp", "keyboard_output_hal_device.cpp",
-                                  "keycodes.cpp") +         hb.host_sources("hall_shim.cpp", "host_clock.cpp", "mux_fake.cpp", "usb_fake.cpp") +         hb.keyboard_library_sources()
+                                  "keycodes.cpp", "media_keys.cpp") +         hb.host_sources("hall_shim.cpp", "host_clock.cpp", "mux_fake.cpp", "usb_fake.cpp") +         hb.keyboard_library_sources()
     out = hb.build("hall_parity", sources, hb.keyboard_include_dirs())
     lib = ctypes.CDLL(str(out))
     vp, i, f = ctypes.c_void_p, ctypes.c_int, ctypes.c_float

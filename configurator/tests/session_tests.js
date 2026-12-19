@@ -745,6 +745,24 @@
         assert(!device.received.some(l => /SET_KEY 0 4 98 B \d/.test(l)), "no mods value sent to firmware that lacks them");
     });
 
+    test("media keys: one is written to a pad that has them", async () => {
+        const { device, draft, keymap } = await rig();
+        draft.set(0, 11, 16, "PLAY");
+        assertEq((await settle(keymap.writeChanges())).ok, true);
+        assertEq(device.state.layers[0][11].code, 16);
+    });
+
+    test("media keys: older firmware is not sent one, the reason is given, and the other keys are written", async () => {
+        const { device, draft, keymap } = await rig({ device: { features: DP.fake.FEATURES.filter(f => f !== "media_keys") } });
+        draft.set(0, 11, 16, "PLAY");
+        draft.set(0, 4, 98, "B");
+        const r = await settle(keymap.writeChanges());
+        assertEq(r.ok, false);
+        assertEq(device.state.layers[0][4].code, 98, "the plain key was written");
+        assert(keymap.keyState(0, 11).error.includes("cannot send media keys"), keymap.keyState(0, 11).error);
+        assert(!device.received.some(l => /SET_KEY 0 11 16/.test(l)), "the media key was not sent");
+    });
+
     test("combinations: a backup carries modifiers and the restore verifies them", async () => {
         const a = await rig();
         a.draft.set(1, 5, 116, "TAB", 3);

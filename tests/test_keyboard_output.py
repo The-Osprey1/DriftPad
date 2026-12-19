@@ -62,7 +62,7 @@ def _build(prefix: bool) -> ctypes.CDLL:
                         defines=["KH_PREFIX_REVISION=1"])
     else:
         sources = hb.firmware_sources("hall.cpp", "keyboard_output.cpp",
-                                      "keyboard_output_hal_device.cpp", "keycodes.cpp") + fakes + lib_sources
+                                      "keyboard_output_hal_device.cpp", "keycodes.cpp", "media_keys.cpp") + fakes + lib_sources
         path = hb.build("kbd_current", sources, hb.keyboard_include_dirs())
     lib = ctypes.CDLL(str(path))
     i, f, u8p, u32p = ctypes.c_int, ctypes.c_float, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint32)
