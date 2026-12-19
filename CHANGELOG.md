@@ -93,6 +93,10 @@ work with this firmware and says so.
 
 ### Fixed
 
+- On a pad that is not calibrated yet, a key whose sensor read on a rail at power-on (a loose
+  wire, a connector seated late) stayed faulted until guided calibration: boot zeroed it at the
+  rail reading, so it could never read "at rest" again, and `CALIBRATE` refused it. It now
+  recovers once its reading holds still, and `CALIBRATE` accepts it.
 - Later wake, sleep or screensaver requests now supersede older active and queued OLED test
   patterns in posting order. Late OLED initialization preserves a sleep request made while the
   panel was unavailable, so reconnecting the panel does not unexpectedly turn it on.

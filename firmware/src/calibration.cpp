@@ -158,6 +158,7 @@ namespace Calibration {
 
 BootReport applyAtBoot(const CalibrationData& stored, const uint16_t measuredRest[NUM_KEYS]) {
     BootReport r = {calibrationEvaluate(stored), 0, 0, 0, 0};
+    uint16_t restUnknown = 0;
 
     for (uint8_t i = 0; i < NUM_KEYS; ++i) {
         uint16_t bit = (uint16_t)(1u << i);
@@ -166,7 +167,10 @@ BootReport applyAtBoot(const CalibrationData& stored, const uint16_t measuredRes
         if (railed) r.faultMask |= bit;
 
         if (r.state != CalState::Valid) {
-            // Legacy behaviour: zero at the current reading, polarity found on the first press
+            // Legacy behaviour: zero at the current reading, polarity found on the first press.
+            // A railed reading is no rest point; the fault recovery zeroes the key once it reads
+            // normally (HallManager::setRestUnknownMask).
+            if (railed) restUnknown |= bit;
             HallKey& key = HallManager::getKey(i);
             key.resetCalibration();
             key.calibrateRest(m);
@@ -201,6 +205,7 @@ BootReport applyAtBoot(const CalibrationData& stored, const uint16_t measuredRes
     }
 
     HallManager::setFaultMask(r.faultMask);
+    HallManager::setRestUnknownMask(restUnknown);
     return r;
 }
 
@@ -219,6 +224,7 @@ uint16_t applyRuntime(const CalibrationData& d, const uint16_t currentRaw[NUM_KE
         }
     }
     HallManager::setFaultMask(faults);
+    HallManager::setRestUnknownMask(0);   // every key now has its calibrated rest
     return offRest;
 }
 
@@ -247,6 +253,9 @@ bool quickRestRecalibrate(CalibrationData& data, const uint16_t measuredRest[NUM
                 continue;
             }
         } else {
+            // A key with no known rest point has nothing to compare against: its plausible
+            // reading becomes its rest below.
+            if (HallManager::restUnknownMask() & bit) continue;
             // No trusted calibration: compare against the running baseline instead
             HallKey& key = HallManager::getKey(i);
             rest = key.getRestBaseline();
@@ -272,6 +281,7 @@ bool quickRestRecalibrate(CalibrationData& data, const uint16_t measuredRest[NUM
             key.resetStateMachine();
         }
     }
+    HallManager::setRestUnknownMask(0);
     return true;
 }
 
